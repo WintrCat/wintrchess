@@ -13,15 +13,18 @@ function GameReport() {
 
     useAnalysisBoardStore(state => state.currentStateTreeNodeUpdate);
 
-    const accuracies = getGameAccuracy(analysisGame.stateTree);
-    
-    return <>
-        <EvaluationGraphArea/>
+    const accuracies = analysisGame
+        ? getGameAccuracy(analysisGame.stateTree)
+        : null;
 
-        <AccuraciesCard accuracies={accuracies} />
+    return (
+        <div>
+            <EvaluationGraphArea/>
 
-        <ClassificationCountCard analysisGame={analysisGame} />
-    </>;
+            {accuracies && <AccuraciesCard accuracies={accuracies} />}
+            {analysisGame && <ClassificationCountCard analysisGame={analysisGame} />}
+        </div>
+    );
 }
 
 export default GameReport;

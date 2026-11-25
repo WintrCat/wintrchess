@@ -11,10 +11,39 @@
 
 .depth {
     display: flex;
+    align-items: center;
     gap: 5px;
 
     color: gray;
-    font-size: 0.7rem;
+    font-size: 0.85rem;
+}
+
+.cloudBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+
+    border-radius: 5px;
+    background-color: #477018;
+
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.5px;
+}
+
+.tablebaseBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+
+    border-radius: 5px;
+    background-color: #8b5cf6;
+
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.5px;
 }
 
 .engineLineSeparator {
@@ -24,4 +53,43 @@
 
     border-width: 1px 0 0 0;
     border-color: #a5a5a5;
+}
+
+.goDeeperButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 4px 12px;
+
+    border: none;
+    border-radius: 7px;
+    background-color: #3688d5;
+
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 500;
+
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+.goDeeperButton:hover {
+    background-color: #2f78bd;
+}
+
+.goDeeperPlus {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+
+    border-radius: 4px;
+    background-color: #2c2f35;
+
+    color: white;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1;
 }

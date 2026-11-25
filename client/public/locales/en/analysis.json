@@ -2,6 +2,7 @@
     "title": "Game Analysis",
     "optionsToolbar": {
         "flipBoard": "Flip Board",
+        "reanalyze": "Reanalyze Game",
         "share": "Share Game",
         "save": "Save to Archive",
         "noArchiveStorage": "You can only store up to 50 games in your Game Archive.",
@@ -15,11 +16,13 @@
                 "depth": "The number of moves that the engine looks ahead when analysing moves.",
                 "lines": "The number of variations that the engine will consider. Must be at least 2 for some classifications.",
                 "timeLimit": "The maximum amount of time the engine is allowed to analyse a single move.",
+                "multiThreaded": "Enable multi-threading for stronger analysis (requires CORS headers).",
                 "suggestionArrows": {
                     "disabled": "Disabled: Do not show engine arrows",
                     "continuation": "Top Continuation: Show an arrow for the top move in this position",
                     "alternative": "Top Alternative: Show an arrow for the top move in the previous position"
-                }
+                },
+                "dynamicDepth": "Automatically set the analysis depth limit based on your device's performance. Falls back to 20-25 when hardware cannot be detected."
             },
             "title": "Engine",
             "version": "Version",
@@ -27,11 +30,26 @@
             "lines": "Number of Lines",
             "linesWarning": "At least 2 lines are required for Critical and some Brilliant moves.",
             "timeLimit": "Time Limit (seconds)",
+            "multiThreaded": "Multi-threaded",
             "suggestionArrows": {
                 "title": "Suggestion Arrows",
                 "continuation": "Top Continuation",
                 "alternative": "Top Alternative"
-            }
+            },
+            "downloads": {
+                "title": "Engine Downloads",
+                "downloaded": "Downloaded Engines",
+                "available": "Available Engines",
+                "download": "Download",
+                "remove": "Remove",
+                "manage": "Manage Downloads",
+                "showMore": "Show more",
+                "showLess": "Show less",
+                "downloadSuccess": "{{engine}} downloaded successfully",
+                "downloadError": "Download failed: {{error}}",
+                "deleted": "{{engine}} removed"
+            },
+            "dynamicDepth": "Dynamic Depth"
         },
         "classifications": {
             "title": "Classifications",
@@ -79,7 +97,10 @@
     "realtimeEngine": {
         "depth": "Depth:",
         "checkmate": "Checkmate",
-        "error": "Failed to evaluate position."
+        "error": "Failed to evaluate position.",
+        "analysedByCloudEval": "Analysed by Lichess Cloud Eval",
+        "goDeeper": "Go Deeper",
+        "analysedByTablebase": "Analysed by Syzygy Tablebase"
     },
     "stateTreeEditor": {
         "moveContextMenu": {

@@ -1,8 +1,15 @@
 enum EngineVersion {
     LICHESS_CLOUD = "lichess-cloud",
-    STOCKFISH_17_ASM = "stockfish-17-asm.js",
-    STOCKFISH_17_LITE = "stockfish-17-lite-single.js",
-    STOCKFISH_17 = "stockfish-17-single.js"
+    EGTB_SYZYGY = "egtb-syzygy",
+    STOCKFISH_11 = "stockfish-11.js",
+    STOCKFISH_19_ASM = "stockfish-19-asm.js",
+    STOCKFISH_19_LITE = "stockfish-19-lite-single.js",
+    STOCKFISH_19_LITE_MULTI = "stockfish-19-lite-multi.js",
+    STOCKFISH_19 = "stockfish-19-full-single.js",
+    STOCKFISH_19_MULTI = "stockfish-19-full-multi.js",
+    LICHESS_19_SMALLNET = "stockfish-19-lichess-build-smallnet.js",
+    LICHESS_19 = "stockfish-19-lichess-build.js",
+    SF_DEV = "stockfish-dev.js"
 }
 
 export default EngineVersion;

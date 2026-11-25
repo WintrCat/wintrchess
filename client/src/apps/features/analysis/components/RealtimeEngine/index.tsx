@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Tooltip } from "react-tooltip";
 import { Chess } from "chess.js";
 import { range } from "lodash-es";
 
+import EngineVersion from "shared/constants/EngineVersion";
 import { EngineLine } from "shared/types/game/position/EngineLine";
 import { pickEngineLines } from "shared/types/game/position/EngineLine";
 import LogMessage from "@/components/common/LogMessage";
 import Engine from "@analysis/lib/engine";
+import { getDynamicDepthCap } from "@analysis/lib/dynamicDepth";
 
 import EngineLineInfo from "./EngineLine";
 import SkeletonLine from "./SkeletonLine";
@@ -39,6 +42,11 @@ function RealtimeEngine({
 
     const [ evaluationError, setEvaluationError ] = useState<string>();
 
+    // "Go Deeper" removes the active depth cap (up to max depth 99)
+    const [ depthOverride, setDepthOverride ] = useState<number>();
+    const [ overrideRequested, setOverrideRequested ] = useState(false);
+    const [ evaluationCompleted, setEvaluationCompleted ] = useState(false);
+
     const evaluationDelayRef = useRef<Timeout>();
 
     const position = useMemo(() => {
@@ -60,11 +68,32 @@ function RealtimeEngine({
     useEffect(() => {
         engine?.terminate();
 
-        const newEngine = new Engine(hydratedConfig.version);
-        setEngine(newEngine);
+        let mounted = true;
 
-        return () => newEngine.terminate();
-    }, [hydratedConfig.version]);
+        let newEngine: Engine;
+        try {
+            newEngine = new Engine(hydratedConfig.version, hydratedConfig.multiThreaded);
+        } catch (err) {
+            if (mounted) {
+                setEvaluationError(
+                    t("realtimeEngine.error") + ": " + String(err)
+                );
+            }
+
+            return;
+        }
+
+        if (mounted) {
+            setEngine(newEngine);
+        } else {
+            newEngine.terminate();
+        }
+
+        return () => {
+            mounted = false;
+            engine?.terminate();
+        };
+    }, [hydratedConfig.version, hydratedConfig.multiThreaded]);
 
     // Get number of lines expected to appear
     const expectedLineCount = useMemo(() => Math.min(
@@ -100,6 +129,55 @@ function RealtimeEngine({
 
     const displayedLines = displayedCacheLines || displayedLocalLines;
 
+    // Cloud/tablebase analyses have pre-computed depths — no dynamic cap or override
+    const isExternalEval = displayedLines.at(0)?.source == EngineVersion.LICHESS_CLOUD
+        || displayedLines.at(0)?.source == EngineVersion.EGTB_SYZYGY;
+
+    // Effective depth cap: dynamic (hardware-based) or the user's setting;
+    // lifted entirely once "Go Deeper" is pressed for this position.
+    const targetDepth = isExternalEval
+        ? undefined
+        : (overrideRequested
+            ? 99
+            : (hydratedConfig.dynamicDepth
+                ? getDynamicDepthCap(hydratedConfig.multiThreaded)
+                : hydratedConfig.depth));
+
+    const evaluatedDepth = displayedLocalLines.at(0)?.depth || 0;
+
+    const depthCapReached = !isExternalEval
+        && !displayedCacheLines
+        && !overrideRequested
+        && evaluatedDepth > 0
+        && evaluationCompleted
+        && evaluatedDepth < 99;
+
+    // Reset the override when the position changes
+    useEffect(() => {
+        setOverrideRequested(false);
+        setDepthOverride(undefined);
+        setEvaluationCompleted(false);
+    }, [position]);
+
+    // Re-run evaluation when "Go Deeper" is pressed
+    useEffect(() => {
+        if (depthOverride === undefined) return;
+
+        async function resumeEvaluation() {
+            await engine?.stopEvaluation();
+
+            setRealtimeEngineLines([]);
+
+            evaluatePosition();
+        }
+
+        resumeEvaluation();
+    }, [depthOverride]);
+
+    // Cloud-evaluated games get a "CLOUD" suffix on the depth indicator
+    const cloudAnalysed = displayedLines.at(0)?.source == EngineVersion.LICHESS_CLOUD;
+    const tablebaseAnalysed = displayedLines.at(0)?.source == EngineVersion.EGTB_SYZYGY;
+
     useEffect(() => (
         onEngineLines?.(displayedLines)
     ), [displayedLines]);
@@ -115,7 +193,7 @@ function RealtimeEngine({
             onEvaluationStart?.();
 
             const lines = await engine.evaluate({
-                depth: hydratedConfig.depth,
+                depth: targetDepth,
                 timeLimit: (
                     hydratedConfig.timeLimit
                     && (hydratedConfig.timeLimit * 1000)
@@ -126,10 +204,12 @@ function RealtimeEngine({
             });
 
             onEvaluationComplete?.(lines);
+            setEvaluationCompleted(true);
         } catch {
             setEvaluationError(
                 t("realtimeEngine.error")
             );
+            setEvaluationCompleted(true);
         }
     }
 
@@ -154,6 +234,8 @@ function RealtimeEngine({
         position,
         engine,
         hydratedConfig.depth,
+        hydratedConfig.dynamicDepth,
+        hydratedConfig.multiThreaded,
         hydratedConfig.lines
     ]);
 
@@ -168,8 +250,43 @@ function RealtimeEngine({
 
             <span>
                 {displayedLines.at(0)?.depth || 0}
+                {!isExternalEval && !overrideRequested && hydratedConfig.dynamicDepth && targetDepth && ` / ${targetDepth}`}
             </span>
+
+            {cloudAnalysed && (
+                <span
+                    className={styles.cloudBadge}
+                    data-tooltip-id="realtime-engine-depth"
+                >
+                    CLOUD
+                </span>
+            )}
+
+            {tablebaseAnalysed && (
+                <span
+                    className={styles.tablebaseBadge}
+                    data-tooltip-id="realtime-engine-tablebase"
+                >
+                    TABLEBASE
+                </span>
+            )}
         </span>
+
+        {cloudAnalysed && (
+            <Tooltip
+                id="realtime-engine-depth"
+                content={t("realtimeEngine.analysedByCloudEval")}
+                delayShow={400}
+            />
+        )}
+
+        {tablebaseAnalysed && (
+            <Tooltip
+                id="realtime-engine-tablebase"
+                content={t("realtimeEngine.analysedByTablebase")}
+                delayShow={400}
+            />
+        )}
 
         {displayedLines.map((line, index) => <>
             <EngineLineInfo line={line} key={line.index} />
@@ -178,6 +295,19 @@ function RealtimeEngine({
                 && <hr className={styles.engineLineSeparator} />
             }
         </>)}
+
+        {depthCapReached && (
+            <button
+                className={styles.goDeeperButton}
+                onClick={() => {
+                    setOverrideRequested(true);
+                    setDepthOverride(99);
+                }}
+            >
+                <span className={styles.goDeeperPlus}>+</span>
+                {t("realtimeEngine.goDeeper")}
+            </button>
+        )}
 
         {displayedLines.at(0)?.depth != 0
             && range(

@@ -15,16 +15,32 @@ import * as styles from "../SettingsDialog.module.css";
 
 const engineVersionOptions = [
     {
-        label: "Stockfish 17 (68 MB)",
-        value: EngineVersion.STOCKFISH_17
+        label: "Stockfish 19 (99 MB)",
+        value: EngineVersion.STOCKFISH_19
     },
     {
-        label: "Stockfish 17 Lite (Recommended)",
-        value: EngineVersion.STOCKFISH_17_LITE
+        label: "Stockfish 19 Lite (1.7–1.9 MB) (Recommended)",
+        value: EngineVersion.STOCKFISH_19_LITE
     },
     {
-        label: "Stockfish 17 (Compatibility)",
-        value: EngineVersion.STOCKFISH_17_ASM
+        label: "Stockfish 19 (Compatibility) (3.2 MB)",
+        value: EngineVersion.STOCKFISH_19_ASM
+    },
+    {
+        label: "Stockfish 19 (Lichess Build) (94.5 MB)",
+        value: EngineVersion.LICHESS_19
+    },
+    {
+        label: "Stockfish 19 (Lichess Smallnet) (1.6 MB)",
+        value: EngineVersion.LICHESS_19_SMALLNET
+    },
+    {
+        label: "Stockfish 20 dev",
+        value: EngineVersion.SF_DEV
+    },
+    {
+        label: "Stockfish 11 (HCE) (1.5 MB)",
+        value: EngineVersion.STOCKFISH_11
     }
 ];
 
@@ -93,6 +109,30 @@ function EngineOptionsArea() {
                     });
                 }}
                 dropdownStyle={{ width: "180px" }}
+                menuPositionStrategy="fixed"
+            />
+        </div>
+
+        <div className={styles.setting}>
+            <span data-tooltip-id="settings-engine-multithreaded">
+                {t("settings.engine.multiThreaded")}
+            </span>
+
+            <Tooltip
+                id="settings-engine-multithreaded"
+                content={t("settings.engine.descriptions.multiThreaded")}
+                delayShow={500}
+                className={styles.settingDescription}
+            />
+
+            <SwitchSetting
+                defaultChecked={settings.analysis.engine.multiThreaded}
+                onChange={checked => (
+                    setSettings(draft => {
+                        draft.analysis.engine.multiThreaded = checked;
+                        return draft;
+                    })
+                )}
             />
         </div>
 
@@ -121,6 +161,29 @@ function EngineOptionsArea() {
                     })
                 )}
                 style={{ width: "180px" }}
+            />
+        </div>
+
+        <div className={styles.setting}>
+            <span data-tooltip-id="settings-engine-dynamic-depth">
+                {t("settings.engine.dynamicDepth")}
+            </span>
+
+            <Tooltip
+                id="settings-engine-dynamic-depth"
+                content={t("settings.engine.descriptions.dynamicDepth")}
+                delayShow={500}
+                className={styles.settingDescription}
+            />
+
+            <SwitchSetting
+                defaultChecked={settings.analysis.engine.dynamicDepth}
+                onChange={checked => (
+                    setSettings(draft => {
+                        draft.analysis.engine.dynamicDepth = checked;
+                        return draft;
+                    })
+                )}
             />
         </div>
 
@@ -228,6 +291,7 @@ function EngineOptionsArea() {
                     });
                 }}
                 dropdownStyle={{ width: "180px" }}
+                menuPositionStrategy="fixed"
             />
         </div>
     </>;

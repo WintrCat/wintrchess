@@ -12,7 +12,9 @@ const settingsSchema = z.object({
         engine: z.object({
             enabled: z.boolean(),
             version: z.enum(EngineVersion),
+            multiThreaded: z.boolean(),
             depth: z.number().min(10).max(99),
+            dynamicDepth: z.boolean(),
             timeLimitEnabled: z.boolean(),
             timeLimit: z.number().min(0.01),
             lines: z.number().min(1).max(5),
@@ -46,11 +48,13 @@ export const defaultSettings: Settings = {
     analysis: {
         engine: {
             enabled: true,
-            version: EngineVersion.STOCKFISH_17_LITE,
-            depth: 16,
-            lines: 2,
-            timeLimitEnabled: false,
-            timeLimit: 1,
+            version: EngineVersion.STOCKFISH_19_LITE,
+            multiThreaded: true,
+            depth: 22,
+            dynamicDepth: false,
+            lines: 3,
+            timeLimitEnabled: true,
+            timeLimit: 5,
             threads: 4,
             suggestionArrows: EngineArrowType.DISABLED
         },

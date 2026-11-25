@@ -4,25 +4,62 @@ import { EngineLine } from "shared/types/game/position/EngineLine";
 import EngineVersion from "shared/constants/EngineVersion";
 import { STARTING_FEN } from "shared/constants/utils";
 
-// Convert UCI evaluation types to our ones
 const uciEvaluationTypes: Record<string, string | undefined> = {
     cp: "centipawn",
     mate: "mate"
 };
 
+// Entries generated as ES modules instead of classic worker scripts.
+// nmrugg's v19.0.1 files (including stockfish-19-asm.js) are classic
+// self-contained workers; only the lichess wrappers use ES module syntax.
+const moduleEngines = new Set<EngineVersion>([
+    EngineVersion.LICHESS_19,
+    EngineVersion.LICHESS_19_SMALLNET,
+    EngineVersion.SF_DEV
+]);
+
+function getEngineFile(version: EngineVersion, multiThreaded: boolean): string {
+    if (multiThreaded) {
+        switch (version) {
+            case EngineVersion.STOCKFISH_19:
+                return EngineVersion.STOCKFISH_19_MULTI;
+            case EngineVersion.STOCKFISH_19_LITE:
+                return EngineVersion.STOCKFISH_19_LITE_MULTI;
+            case EngineVersion.LICHESS_19:
+            case EngineVersion.LICHESS_19_SMALLNET:
+            case EngineVersion.SF_DEV:
+                return version;
+            default:
+                return version;
+        }
+    }
+    return version;
+}
+
 class Engine {
     private worker: Worker;
     private version: EngineVersion;
+    private multiThreaded: boolean;
 
     private position = STARTING_FEN;
     private evaluating = false;
 
-    constructor(version: EngineVersion) {
-        this.worker = new Worker("/engines/" + version);
+    constructor(version: EngineVersion, multiThreaded = false) {
         this.version = version;
+        this.multiThreaded = multiThreaded;
 
+        this.worker = this.createWorker();
         this.worker.postMessage("uci");
         this.setPosition(this.position);
+    }
+
+    private createWorker(): Worker {
+        const engineFile = getEngineFile(this.version, this.multiThreaded);
+
+        return new Worker(
+            "/engines/" + engineFile,
+            moduleEngines.has(this.version) ? { type: "module" } : undefined
+        );
     }
 
     private consumeLogs(
@@ -40,9 +77,9 @@ class Engine {
                 const message = String(event.data);
 
                 onLogReceived?.(message);
-    
+
                 logMessages.push(message);
-    
+
                 if (endCondition(message)) {
                     worker.removeEventListener("message", onMessageReceived);
                     worker.removeEventListener("error", rej);
@@ -140,13 +177,11 @@ class Engine {
                 if (!log.startsWith("info depth")) return;
                 if (log.includes("currmove")) return;
 
-                // Extract depth and multipv index of line
                 const depth = parseInt(log.match(/(?<= depth )\d+/)?.[0] || "");
                 if (isNaN(depth)) return;
 
                 const index = parseInt(log.match(/(?<= multipv )\d+/)?.[0] || "") || 1;
 
-                // Extract evaluation type and score
                 const scoreMatches = log.match(/ score (cp|mate) (-?\d+)/);
 
                 const evaluationType = uciEvaluationTypes[scoreMatches?.[1] || ""];
@@ -158,15 +193,12 @@ class Engine {
                 let evaluationScore = parseInt(scoreMatches?.[2] || "");
                 if (isNaN(evaluationScore)) return;
 
-                // Make sure evaluations are always from White's view
                 if (this.position.includes(" b ")) {
                     evaluationScore = -evaluationScore;
                 }
 
-                // Extract UCI moves from pv
                 const moveUcis = log.match(/ pv (.*)/)?.at(1)?.split(" ") || [];
 
-                // Convert these to SANs on a temp board
                 const moveSans: string[] = [];
 
                 const board = new Chess(this.position);
@@ -174,7 +206,6 @@ class Engine {
                     moveSans.push(board.move(moveUci).san);
                 }
 
-                // Remove old duplicate line and add new one
                 const newEngineLine: EngineLine = {
                     depth: depth,
                     index: index,

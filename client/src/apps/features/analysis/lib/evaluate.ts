@@ -6,13 +6,18 @@ import { StateTreeNode, getNodeChain } from "shared/types/game/position/StateTre
 import { getTopEngineLine } from "shared/types/game/position/EngineLine";
 import Engine from "@analysis/lib/engine";
 import getCloudEvaluation from "./cloudEvaluate";
+import { isTablebasePosition, lookupTablebase, getTablebaseMoveEvaluation, getTablebaseResultEvaluation } from "shared/lib/tablebaseLookup";
+import { EngineLine } from "shared/types/game/position/EngineLine";
 
 interface EvaluateMovesOptions {
     engineVersion: EngineVersion;
+    multiThreaded: boolean;
     maxEngineCount?: number;
     engineDepth: number;
     engineTimeLimit?: number;
     cloudEngineLines: number;
+    useTablebases?: boolean;
+    tablebaseTries?: number;
     engineConfig?: (engine: Engine) => void;
     onProgress?: (progress: number) => void;
     verbose?: boolean;
@@ -38,10 +43,65 @@ function createGameEvaluator(
         return round(sum(progresses) / stateTreeNodes.length, 3);
     }
 
+    // Strategy 1: tablebase lookup for positions with <= 7 pieces.
+    // Returns engine lines derived from the tablebase result, or
+    // undefined when the position is ineligible / lookup failed.
+    async function getTablebaseLines(
+        fen: string
+    ): Promise<EngineLine[] | undefined> {
+        if (!options.useTablebases || !isTablebasePosition(fen)) return undefined;
+
+        const tries = options.tablebaseTries || 1;
+
+        for (let attempt = 0; attempt < tries; attempt++) {
+            const result = await lookupTablebase(fen);
+
+            if (!result) continue;
+
+            const tablebaseLines = result.moves
+                .slice(0, Math.max(options.cloudEngineLines, 1))
+                .map((move, offset): EngineLine => ({
+                    evaluation: getTablebaseMoveEvaluation(move, fen),
+                    source: EngineVersion.EGTB_SYZYGY,
+                    depth: 1,
+                    index: offset + 1,
+                    moves: [{ san: move.san, uci: move.uci }]
+                }));
+
+            // Checkmate/stalemate positions have no legal moves
+            if (!tablebaseLines.length) {
+                tablebaseLines.push({
+                    evaluation: getTablebaseResultEvaluation(result, fen),
+                    source: EngineVersion.EGTB_SYZYGY,
+                    depth: 1,
+                    index: 1,
+                    moves: []
+                });
+            }
+
+            return tablebaseLines;
+        }
+
+        return undefined;
+    }
+
     async function evaluator(): Promise<StateTreeNode[]> {
-        // Apply cloud evaluations where possible
+        // Apply tablebases and cloud evaluations where possible
         for (const stateTreeNode of stateTreeNodes) {
             if (controller.signal.aborted) break;
+
+            const tablebaseLines = await getTablebaseLines(stateTreeNode.state.fen);
+
+            if (tablebaseLines) {
+                stateTreeNode.state.engineLines = [
+                    ...stateTreeNode.state.engineLines,
+                    ...tablebaseLines
+                ];
+
+                progresses.push(1);
+                options.onProgress?.(getProgress());
+                continue;
+            }
 
             try {
                 var cloudEngineLines = await getCloudEvaluation(
@@ -73,6 +133,7 @@ function createGameEvaluator(
         const evaluatedStateCount = stateTreeNodes.filter(
             node => node.state.engineLines.some(
                 line => line.source == EngineVersion.LICHESS_CLOUD
+                    || line.source == EngineVersion.EGTB_SYZYGY
             )
         ).length;
 
@@ -84,9 +145,9 @@ function createGameEvaluator(
         let enginesResting = 0;
         let stateTreeNodeIndex = Math.max(evaluatedStateCount - 1, 0);
 
-        return await new Promise((res, rej) => {
+        return await new Promise<StateTreeNode[]>(async (res, rej) => {
             // Bring an engine to a new FEN
-            function evaluateNextPosition(engine: Engine) {
+            async function evaluateNextPosition(engine: Engine) {
                 const currentStateTreeNodeIndex = stateTreeNodeIndex;
                 const currentStateTreeNode = stateTreeNodes[stateTreeNodeIndex];
 
@@ -114,7 +175,7 @@ function createGameEvaluator(
                         // Depth 0 is given for states with no legal moves
                         const localProgress = line.depth == 0
                             ? 1 : line.depth / options.engineDepth;
-                        
+
                         // Progress value will already exist for cutoff node
                         progresses[currentStateTreeNodeIndex] = Math.max(
                             progresses[currentStateTreeNodeIndex] || 0,
@@ -123,7 +184,7 @@ function createGameEvaluator(
 
                         options.onProgress?.(getProgress());
                     }
-                }).then(lines => {
+                }).then(async lines => {
                     progresses[currentStateTreeNodeIndex] = 1;
 
                     currentStateTreeNode.state.engineLines = [
@@ -131,7 +192,7 @@ function createGameEvaluator(
                         ...lines
                     ];
 
-                    evaluateNextPosition(engine);
+                    await evaluateNextPosition(engine);
                 });
 
                 stateTreeNodeIndex++;
@@ -141,7 +202,7 @@ function createGameEvaluator(
             const engines: Engine[] = [];
 
             for (let i = 0; i < engineCount; i++) {
-                const engine = new Engine(options.engineVersion);
+                const engine = new Engine(options.engineVersion, options.multiThreaded);
                 engines.push(engine);
 
                 options.engineConfig?.(engine);
@@ -152,7 +213,7 @@ function createGameEvaluator(
 
                 engine.onError(rej);
 
-                evaluateNextPosition(engine);
+                await evaluateNextPosition(engine);
             }
 
             controller.signal.addEventListener("abort", () => {
